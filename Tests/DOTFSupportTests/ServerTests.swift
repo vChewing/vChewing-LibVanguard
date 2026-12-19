@@ -130,6 +130,22 @@ struct ServerTests {
   }
 
   @Test
+  func testPKSMFavoredServer() throws {
+    let manifestURL = DOTFSupportTestsData.pksmTestdataURL
+      .appendingPathComponent("manifest-favored.json")
+    let server = try RerankerServer(manifestPath: manifestURL.path)
+    let line =
+      #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"rerank","arguments":{"generation":1,"context":"候選","readingChain":["ㄏㄡˋ","ㄒㄩㄢˇ"],"candidates":[{"text":"候選字","score":-1.0},{"text":"候選自","score":-2.0}]}}}"#
+    let obj = callLine(server, line)
+    let result = obj["result"] as? [String: Any]
+    #expect((result?["isError"] as? Bool) == false)
+    let scores = (result?["structuredContent"] as? [String: Any])?["scores"] as? [Double]
+    #expect(scores?.count == 2)
+    #expect(scores?.allSatisfy { $0.isFinite } ?? false)
+    #expect((scores?[1] ?? 0) > (scores?[0] ?? 0))
+  }
+
+  @Test
   func testFailureReturnsIdentityScores() throws {
     let manifest = try sampleManifest()
     let line =

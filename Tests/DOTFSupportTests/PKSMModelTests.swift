@@ -124,6 +124,25 @@ struct PKSMModelTests {
   }
 
   @Test
+  func testHeaderInspection() throws {
+    for name in [
+      "synthetic-v1-fp16.pksm", "synthetic-v2-int8.pksm",
+      "synthetic-v2-int8-selfnorm.pksm", "synthetic-v1-favored.pksm",
+    ] {
+      let data = try pksmFixtureData(name)
+      let model = try PKSMModel(data: data)
+      #expect(try PKSMModel.inspect(data: data) == model.config, "model = \(name)")
+    }
+    #expect(throws: (any Error).self) {
+      try PKSMModel.inspect(data: Data("bad".utf8))
+    }
+    let bad = pksmPatch(try pksmFixtureBytes("synthetic-v2-int8.pksm"), 28, pksmLE32(1))
+    #expect(throws: (any Error).self) {
+      try PKSMModel.inspect(data: Data(bad))
+    }
+  }
+
+  @Test
   func testContextEncodingRules() throws {
     let model = try pksmFixtureModel("synthetic-v1-fp16.pksm")
     #expect(model.contextTokens(for: "", longestCandidateLength: 2).isEmpty)
@@ -223,6 +242,23 @@ struct PKSMModelTests {
         candidates: [String(repeating: "自", count: model.config.context)]
       )
     }
+  }
+
+  @Test(.enabled(if: !(ProcessInfo.processInfo.environment["PKSM_MODEL_PATH"] ?? "").isEmpty))
+  func testRealPKSMWhenEnvSet() throws {
+    let path = try #require(ProcessInfo.processInfo.environment["PKSM_MODEL_PATH"])
+    let data = try Data(contentsOf: URL(fileURLWithPath: path))
+    let config = try PKSMModel.inspect(data: data)
+    #expect(config.version == 2)
+    #expect(config.context > 1)
+    let model = try PKSMModel(data: data)
+    let scores = try model.score(
+      context: "在提瓦特的官修歷史裡，安娜絲塔夏只死過一次。",
+      readingChain: [],
+      candidates: ["事情", "事件"]
+    )
+    #expect(scores.count == 2)
+    #expect(scores.allSatisfy { $0.isFinite })
   }
 
   @Test

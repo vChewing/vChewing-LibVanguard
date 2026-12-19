@@ -231,6 +231,46 @@ public final class PKSMModel: ModelScorer {
 
   public let config: PKSMConfig
 
+  /// Reads the header fields needed for a draft manifest without expanding tensors.
+  public static func inspect(data: Data) throws -> PKSMConfig {
+    let blob = [UInt8](data)
+    guard blob.count >= 8 else { throw makeError("pksm: file is too short") }
+    let magic = Array(blob[0 ..< 8])
+    let isV1 = magic == pksmMagicV1
+    let isV2 = magic == pksmMagicV2
+    guard isV1 || isV2 else { throw makeError("pksm: bad magic") }
+    let headerSize = isV1 ? 28 : 32
+    guard blob.count >= headerSize else { throw makeError("pksm: truncated header") }
+    let vocab = Int(pksmReadU32(blob, 8))
+    let layers = Int(pksmReadU32(blob, 12))
+    let heads = Int(pksmReadU32(blob, 16))
+    let embd = Int(pksmReadU32(blob, 20))
+    let context = Int(pksmReadU32(blob, 24))
+    try pksmValidateDimensions(
+      vocab: vocab, layers: layers, heads: heads, embd: embd, context: context
+    )
+    let flags = isV2 ? Int(pksmReadU32(blob, 28)) : 0
+    guard flags & ~pksmFlagSelfNormalized == 0 else {
+      throw makeError("pksm: unsupported flags \(flags)")
+    }
+    guard headerSize + vocab * 4 <= blob.count else {
+      throw makeError("pksm: truncated vocabulary")
+    }
+    var selfNormLogZ = Float(0)
+    if (flags & pksmFlagSelfNormalized) != 0 {
+      guard blob.count >= 4 else { throw makeError("pksm: truncated self-normalized logZ") }
+      selfNormLogZ = pksmReadF32(blob, blob.count - 4)
+      guard selfNormLogZ.isFinite else {
+        throw makeError("pksm: non-finite self-normalized logZ")
+      }
+    }
+    return PKSMConfig(
+      version: isV2 ? 2 : 1,
+      vocabSize: vocab, layers: layers, heads: heads, embd: embd,
+      context: context, flags: flags, selfNormLogZ: selfNormLogZ
+    )
+  }
+
   /// Tokenizes the context the way Project Key's LatticeDecoder does:
   /// last 62 Han characters, soft punctuation dropped, other non-Han runs as
   /// one boundary pair `[SEP][CLS]`, then trimmed to fit the longest candidate.

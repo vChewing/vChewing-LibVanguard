@@ -5,7 +5,7 @@
 import Foundation
 import SwiftExtension
 
-/// Scans a DOTF/SJTL model file, a Lingxi select package directory, or its
+/// Scans a DOTF/SJTL/PKSM model file, a Lingxi select package directory, or its
 /// model.onnx and writes a draft vchewing-rerank-v1 manifest.
 public func writeDraftManifest(targetPath: String, outputPath: String, out: FileHandle = .standardOutput) throws {
   let targetURL = URL(fileURLWithPath: targetPath).standardizedFileURL
@@ -79,6 +79,17 @@ func buildDraftManifest(targetPath: String, baseDir: String) throws -> RerankMan
             magic.count >= 8,
             ["0001", "0002", "0003", "0004", "0005", "0006"].contains(String(magic.suffix(4))) {
     m.identifier = "org.vchewing.rerank.sjtl.draft"
+  } else if magic == "PKSM0001" || magic == "PKSM0002" {
+    let info: PKSMConfig
+    do {
+      info = try PKSMModel.inspect(data: raw)
+    } catch {
+      throw makeError("draft manifest: \(error.localizedDescription)")
+    }
+    m.identifier = "org.vchewing.rerank.pksm.draft"
+    m.contextRunes = min(max(info.context, 1), 256)
+    m.minSyllables = 1
+    m.maxSyllables = min(max(info.context - 1, 1), 64)
   } else if URL(fileURLWithPath: modelPath).pathExtension.lowercased() == "onnx" {
     let info: LingxiPackageInfo
     do {
@@ -94,7 +105,9 @@ func buildDraftManifest(targetPath: String, baseDir: String) throws -> RerankMan
     m.minSyllables = 1
     m.maxSyllables = info.maxSyllables
   } else {
-    throw makeError("draft manifest: unsupported model format (expected DOTF0001, SJTL0001..0006, or model.onnx)")
+    throw makeError(
+      "draft manifest: unsupported model format (expected DOTF0001, SJTL0001..0006, PKSM0001/0002, or model.onnx)"
+    )
   }
   do {
     try validateManifest(m)
