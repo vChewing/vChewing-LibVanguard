@@ -193,6 +193,57 @@ struct RerankSessionTests {
     #expect(policy.shouldSkipByTau(hostScores: [-16.795, -20.037, -20.060]))
   }
 
+  @Test("Effectiveness rate scales model weight without touching margin or tau")
+  func effectivenessRatePolicy() {
+    let policy = LXAssembly.RerankPolicy(weight: 2.5, margin: 3.0, tau: 1.5, scoreBase: "log10")
+    #expect(policy.applyingEffectivenessRate(100) == policy)
+    let half = policy.applyingEffectivenessRate(50)
+    #expect(half.weight == 1.25)
+    #expect(half.margin == 3.0)
+    #expect(half.tau == 1.5)
+    #expect(half.scoreBase == "log10")
+    let clampedLow = policy.applyingEffectivenessRate(0)
+    #expect(clampedLow.weight == 0.25)
+    #expect(policy.applyingEffectivenessRate(200) == policy)
+    let host = [-10.0, -10.0]
+    let model = [0.0, 2.0]
+    #expect(policy.selectedIndex(hostScores: host, modelScores: model) == 1)
+    #expect(half.selectedIndex(hostScores: host, modelScores: model) == 0)
+    let low = policy.applyingEffectivenessRate(10)
+    #expect(low.weight == 0.25)
+    #expect(low.selectedIndex(hostScores: host, modelScores: model) == 0)
+  }
+
+  @Test("Session applies the effectiveness-rate preference to backend policy")
+  func sessionAppliesEffectivenessRate() throws {
+    for (rate, expectedSelected, expectedText) in [
+      (100, 1, "丁甲乙丁"),
+      (50, 0, "丁甲乙丙"),
+    ] {
+      let prefs = makeEnabledPrefs()
+      prefs.externalRerankerEffectivenessRate = rate
+      let assembler = try makeAssembler()
+      let candidates = try #require(assembler.eligibleRerankCandidates(limit: 8))
+      try #require(candidates.count >= 2)
+      let hostGap = candidates[1].score - candidates[0].score
+      let policy = LXAssembly.RerankPolicy(
+        weight: 10,
+        margin: hostGap + 5,
+        tau: 0,
+        scoreBase: "log10"
+      )
+      var scores = Array(repeating: 0.0, count: candidates.count)
+      scores[1] = 1.0
+      let backend = FakeRerankBackend(mode: .scores(scores), policy: policy)
+      let session = LXAssembly.RerankSession(backend: backend, prefs: prefs)
+
+      let outcome = session.rerank(assembler, context: "")
+
+      #expect(outcome == .applied(selected: expectedSelected), "rate = \(rate)")
+      #expect(assembler.assembledSentence.values.joined() == expectedText)
+    }
+  }
+
   @Test("Backend timeout fails open")
   func timeoutFailsOpen() throws {
     let backend = FakeRerankBackend(mode: .failure(.timeout))

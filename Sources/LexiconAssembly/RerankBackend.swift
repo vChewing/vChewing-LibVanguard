@@ -50,6 +50,22 @@ extension LXAssembly {
       }
     }
 
+    /// P436：依使用者選擇之建議有效度百分比（10…100）縮放模型分數權重。
+    ///
+    /// 100% 原樣回傳；調降只縮放 `weight`，`margin`、`tau` 與 manifest 原值不動，
+    /// 因此模型需要更大的優勢才能推翻統計首選，但候選間的模型相對排序仍依同一套融合規則。
+    nonisolated public func applyingEffectivenessRate(_ percent: Int) -> Self {
+      let clamped = min(max(percent, 10), 100)
+      guard clamped < 100 else { return self }
+      let rate = Double(clamped) / 100.0
+      return Self(
+        weight: weight * rate,
+        margin: margin,
+        tau: tau,
+        scoreBase: scoreBase
+      )
+    }
+
     /// 是否因統計首選分差已達 `tau` 而略過模型呼叫。
     nonisolated public func shouldSkipByTau(hostScores: [Double]) -> Bool {
       guard tau > 0, hostScores.count >= 2 else { return false }

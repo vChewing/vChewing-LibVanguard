@@ -65,6 +65,23 @@ struct PrefMgrInstanceStoreTests {
     )
   }
 
+  @Test("External reranker effectiveness rate defaults to 100 and binds to the injected store")
+  func externalRerankerEffectivenessRateBinds() {
+    let store = InMemoryDefaultsStore()
+    let prefs = PrefMgr(store: store)
+    #expect(UserDef.kExternalRerankerEffectivenessRate.intDefaultValue == 100)
+    #expect(UserDef.kExternalRerankerEffectivenessRate.validNumeralValueRange == 10 ... 100)
+    #expect(prefs.externalRerankerEffectivenessRate == 100)
+    prefs.externalRerankerEffectivenessRate = 50
+    #expect(prefs.externalRerankerEffectivenessRate == 50)
+    #expect(
+      store.object(forKey: UserDef.kExternalRerankerEffectivenessRate.rawValue) as? Int == 50
+    )
+    store.set(5, forKey: UserDef.kExternalRerankerEffectivenessRate.rawValue)
+    prefs.fixOddPreferencesCore()
+    #expect(prefs.externalRerankerEffectivenessRate == 100)
+  }
+
   @Test("注入容器之實例：didSet 回呼照常觸發")
   func didSetStillFiresOnInjectedStore() {
     let store = InMemoryDefaultsStore()

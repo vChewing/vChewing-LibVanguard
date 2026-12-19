@@ -68,13 +68,15 @@ extension LXAssembly {
       epoch: Int,
       baseline: Homa.CandidatePath,
       context: String,
-      tasks: [RerankSegmentRequest]
+      tasks: [RerankSegmentRequest],
+      effectivenessRate: Int = 100
     ) {
       self.generation = generation
       self.epoch = epoch
       self.baseline = baseline
       self.context = context
       self.tasks = tasks
+      self.effectivenessRate = effectivenessRate
     }
 
     // MARK: Public
@@ -84,6 +86,8 @@ extension LXAssembly {
     nonisolated public let baseline: Homa.CandidatePath
     nonisolated public let context: String
     nonisolated public let tasks: [RerankSegmentRequest]
+    /// P436：準備此快照時的候選字重排模型建議有效度百分比（10…100）。
+    nonisolated public let effectivenessRate: Int
 
     /// 相容舊 API：第一段的完整候選。
     public var candidates: [Homa.CandidatePath] { tasks.first?.candidates ?? [] }
@@ -257,7 +261,8 @@ extension LXAssembly {
         epoch: holder.epoch,
         baseline: baseline,
         context: context,
-        tasks: tasks
+        tasks: tasks,
+        effectivenessRate: prefs.externalRerankerEffectivenessRate
       )
       return .ready(snapshot)
     }
@@ -640,6 +645,7 @@ extension LXAssembly {
       let policy: RerankPolicy
       do {
         policy = try holder.backend(factory: factory).policy
+          .applyingEffectivenessRate(snapshot.effectivenessRate)
       } catch {
         return make(.failed(failure(for: error)))
       }

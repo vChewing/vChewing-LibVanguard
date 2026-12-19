@@ -47,6 +47,7 @@ public final class PrefMgr: PrefMgrProtocol, Sendable {
     _useAftermarketCoreLexicon.store = store
     _coreLexiconMMAPEnabled.store = store
     _useExternalReranker.store = store
+    _externalRerankerEffectivenessRate.store = store
     _externalRerankerManifestPath.store = store
     _externalRerankerDisabledClients.store = store
     _replaceSymbolMenuNodeWithUserSuppliedData.store = store
@@ -250,6 +251,9 @@ public final class PrefMgr: PrefMgrProtocol, Sendable {
 
   @AppProperty(userDef: .kUseExternalReranker)
   public var useExternalReranker: Bool
+
+  @AppProperty(userDef: .kExternalRerankerEffectivenessRate)
+  public var externalRerankerEffectivenessRate: Int
 
   @AppProperty(userDef: .kExternalRerankerManifestPath)
   public var externalRerankerManifestPath: String
@@ -740,6 +744,11 @@ extension PrefMgr {
     if let range = UserDef.kSpaceKeyBehaviorAgainstICB.validNumeralValueRange,
        !range.contains(spaceKeyBehaviorAgainstICB) {
       spaceKeyBehaviorAgainstICB = 1
+    }
+    // P436：候選字重排模型建議有效度之值域以 `UserDef` 宣告為唯一正本（10…100，預設 100）。
+    if let range = UserDef.kExternalRerankerEffectivenessRate.validNumeralValueRange,
+       !range.contains(externalRerankerEffectivenessRate) {
+      externalRerankerEffectivenessRate = 100
     }
     migrateDeprecatedSettings()
   }

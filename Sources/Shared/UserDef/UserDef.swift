@@ -49,6 +49,8 @@ public enum UserDef: String, CaseIterable, Identifiable, Sendable {
   case kCoreLexiconMMAPEnabled = "CoreLexiconMMAPEnabled"
   /// 是否啟用外部候選字重排模型。預設 `false`；只重排選字窗內既有的單字候選。
   case kUseExternalReranker = "UseExternalReranker"
+  /// 候選字重排模型建議有效度百分比（10…100，預設 100）。
+  case kExternalRerankerEffectivenessRate = "ExternalRerankerEffectivenessRate"
   /// 外部 reranker 的 manifest 路徑（空字串表尚未設定）。
   case kExternalRerankerManifestPath = "ExternalRerankerManifestPath"
   /// 停用外部 reranker 的用戶端 bundle identifier 清單。
@@ -618,6 +620,11 @@ public enum UserDef: String, CaseIterable, Identifiable, Sendable {
 // MARK: - 各型別的範圍驗證，對應 PrefMgr.fixOddPreferencesCore() 的邏輯。
 
 extension UserDef {
+  /// P436：選項以下降順顯示（例如有效度百分比由 100% 到 10%）。
+  public var displaysOptionsDescending: Bool {
+    self == .kExternalRerankerEffectivenessRate
+  }
+
   public var validNumeralValueRange: ClosedRange<Int>? {
     switch self {
     case .kKeyboardParser4Pinyin:
@@ -644,6 +651,8 @@ extension UserDef {
     case .kCandidateNarrationToggleType: 0 ... 2
     case .kCandidateStateJKHLBehavior: 0 ... 2
     case .kPreferredRevolverForceLevel: 0 ... 2
+    // 候選字重排模型建議有效度百分比（選項與 `metaData.options` 一致，10…100）。
+    case .kExternalRerankerEffectivenessRate: 10 ... 100
     // 通知飄窗配色：-1 為淺色、0 為不指定、1 為深色（選項與 `metaData.options` 一致）。
     // 不得寫成 `0 ... 2`：那會把 -1 夾成 0、令「淺色模式」失效。
     case .kSpecifiedNotifyUIColorScheme: -1 ... 1
@@ -733,6 +742,7 @@ extension UserDef {
     case .kUseAftermarketCoreLexicon: return .bool(false)
     case .kCoreLexiconMMAPEnabled: return .bool(true)
     case .kUseExternalReranker: return .bool(false)
+    case .kExternalRerankerEffectivenessRate: return .integer(100)
     case .kExternalRerankerManifestPath: return .string("")
     case .kExternalRerankerDisabledClients: return .arrayOfStrings([])
     case .kKanjiConversionPreferences: return .integer(0)
@@ -927,6 +937,18 @@ extension UserDef {
     case .kUseExternalReranker: return .init(
         userDef: self, shortTitle: "i18n:UserDef.kUseExternalReranker.shortTitle",
         description: "i18n:UserDef.kUseExternalReranker.description"
+      )
+    case .kExternalRerankerEffectivenessRate: return .init(
+        userDef: self,
+        shortTitle: "i18n:UserDef.kExternalRerankerEffectivenessRate.shortTitle",
+        description: "i18n:UserDef.kExternalRerankerEffectivenessRate.description",
+        options: {
+          var result = [Int: String]()
+          for value in stride(from: 100, through: 10, by: -10) {
+            result[value] = "i18n:UserDef.kExternalRerankerEffectivenessRate.option.\(value)"
+          }
+          return result
+        }()
       )
     case .kExternalRerankerManifestPath: return .init(
         userDef: self, shortTitle: "i18n:UserDef.kExternalRerankerManifestPath.shortTitle",
