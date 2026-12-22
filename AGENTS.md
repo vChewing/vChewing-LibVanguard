@@ -45,6 +45,12 @@ Illegitimate reasons include:
   never write "pushed" unless the owner says so, and never assume a push happened when
   deciding whether `--amend` or a history rewrite is safe.
 
+- **The English for 「零聲母」 is `null onset` (attributive `null-onset`); the identifier and the JSON
+  key remain `nullOnset`.** The literal-zero renderings (zero onset · zero-onset · zero initials · zeroInitial) <!-- terminology-guard: allow -->
+  are banned by the maintainer (P414). The pre-commit hook (`vChewing-DevLogs/Tools/check_integrity.py`)
+  rejects any commit that carries one; a line that must quote one for the rule's own sake ends
+  with `terminology-guard: allow`.
+
 If you can find `../vChewing-DevLogs/KnowledgeMemo4LLM.md`, read it together with
 `../vChewing-DevLogs/KnowledgeMemo_SubArticles/00-RuleIndex.md`, and follow their response pattern;
 the index routes each kind of task to the sub-articles you must read in full.
