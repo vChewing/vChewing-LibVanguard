@@ -291,6 +291,27 @@ struct SJTLModelTests {
     }
   }
 
+  @Test
+  func testAcceleratedMatchesScalar() throws {
+    #if canImport(Accelerate)
+      let items = try sjtlTSVRows("items.tsv", fields: 4)
+      let candidates = items.prefix(12).map { $0[1] } + ["", String(repeating: "我", count: 20)]
+      for name in ["synthetic-v1-f32.sjtl", "synthetic-v1-int8.sjtl", "synthetic-v6-int8.sjtl"] {
+        let model = try sjtlTestModel(name)
+        let key = name.contains("v6") ? "非常的新鮮，非常的美味" : ""
+        let fast = try model.llMany(key: key, candidates: candidates)
+        let slow = try model.llManyScalar(key: key, candidates: candidates)
+        #expect(fast.count == slow.count)
+        var maxDiff = 0.0
+        for (a, b) in zip(fast, slow) {
+          #expect(a.isFinite)
+          maxDiff = max(maxDiff, abs(a - b))
+        }
+        #expect(maxDiff <= 1e-4)
+      }
+    #endif
+  }
+
   @Test(.enabled(if: !(ProcessInfo.processInfo.environment["SJTL_MODEL_PATH"] ?? "").isEmpty))
   func testSJTLModelPrefersCorrectCandidateWhenEnvSet() throws {
     let path = try #require(ProcessInfo.processInfo.environment["SJTL_MODEL_PATH"])
